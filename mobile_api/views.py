@@ -15,6 +15,11 @@ from locations.services import nearby_mitra
 from repair.models import RepairRequest
 from reviews.impact import get_impact_summary
 
+from django.db import IntegrityError, transaction
+from django.db.models import Avg, Count
+from reviews.models import Review
+
+
 from .serializers import (
     AccountSerializer,
     ImpactSummarySerializer,
@@ -22,6 +27,7 @@ from .serializers import (
     MitraSerializer,
     NearbyMitraQuerySerializer,
     RepairSerializer,
+    ReviewSerializer,
 )
 
 
@@ -128,3 +134,130 @@ def impact_summary(request):
         ImpactSummarySerializer(get_impact_summary(completed)).data,
         headers={'Cache-Control': 'no-store'},
     )
+
+@api_view(['GET', 'POST'])
+def review_list(request):
+    if not isinstance(request.user, Customer):
+        raise PermissionDenied()
+
+    if request.method == 'GET':
+        reviews = Review.objects.filter(
+            repair_request__customer=request.user
+        )
+
+        serializer = ReviewSerializer(reviews, many=True)
+
+        return Response({'results': serializer.data})
+
+    elif request.method == 'POST':
+        serializer = ReviewSerializer(
+            data=request.data,
+            context={'request': request}
+        )
+
+        serializer.is_valid(raise_exception=True)
+
+        try:
+            with transaction.atomic():
+                serializer.save()
+        except IntegrityError:
+            raise ValidationError({
+                'repair_request': 'Reparasi ini sudah memiliki review.'
+            })
+
+        return Response(
+            serializer.data,
+            status=status.HTTP_201_CREATED
+        )
+
+@api_view(['GET', 'PATCH', 'DELETE'])
+def review_detail(request, pk):
+    if not isinstance(request.user, Customer):
+        raise PermissionDenied()
+
+    review = get_object_or_404(
+        Review,
+        pk=pk,
+        repair_request__customer=request.user
+    )
+
+    if request.method == 'GET':
+        serializer = ReviewSerializer(review)
+
+        return Response(serializer.data)
+
+    elif request.method == 'PATCH':
+        serializer = ReviewSerializer(
+            review,
+            data=request.data,
+            partial=True,
+            context={'request': request}
+        )
+
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+
+        return Response(serializer.data)
+
+    elif request.method == 'DELETE':
+        review.delete()
+
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+@api_view(['GET'])
+def pending_reviews(request):
+    if not isinstance(request.user, Customer):
+        raise PermissionDenied()
+
+    repairs = RepairRequest.objects.filter(
+        customer=request.user,
+        status=RepairRequest.Status.COMPLETED,
+        review__isnull=True
+    )
+
+    serializer = RepairSerializer(repairs, many=True)
+
+    return Response({'results': serializer.data})
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def mitra_reviews(request, pk):
+    mitra = get_object_or_404(
+        MitraReparasi,
+        pk=pk,
+        is_active=True
+    )
+
+    reviews = Review.objects.filter(
+        repair_request__mitra=mitra
+    )
+
+    stats = reviews.aggregate(
+        average=Avg('rating'),
+        total=Count('pk')
+    )
+
+    results = []
+
+    for review in reviews:
+        results.append({
+            'id': review.pk,
+            'customer_name': review.customer.get_short_name(),
+            'item_name': review.repair_request.item_name,
+            'rating': review.rating,
+            'comment': review.comment,
+            'created_at': review.created_at
+        })
+
+    average = stats['average']
+
+    if average is not None:
+        average = round(average, 1)
+
+    return Response({
+        'mitra_id': mitra.pk,
+        'mitra_name': mitra.nama_usaha,
+        'average_rating': average,
+        'total_reviews': stats['total'],
+        'results': results
+    })

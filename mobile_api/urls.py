@@ -13,4 +13,9 @@ urlpatterns = [
     path('mitra/<int:pk>/', views.mitra_detail, name='mitra-detail'),
     path('locations/mitra/', views.mitra_nearby, name='mitra-nearby'),
     path('impact/', views.impact_summary, name='impact'),
+
+    path('reviews/', views.review_list, name='reviews'),
+    path('reviews/pending/', views.pending_reviews, name='pending-reviews'),
+    path('reviews/<int:pk>/', views.review_detail, name='review-detail'),
+    path('mitra/<int:pk>/reviews/', views.mitra_reviews, name='mitra-reviews'),
 ]

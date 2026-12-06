@@ -1,7 +1,8 @@
 from rest_framework import serializers
 
-from authentication.models import KategoriBarang, MitraReparasi
+from authentication.models import Customer, KategoriBarang, MitraReparasi
 from repair.models import RepairRequest
+from reviews.models import Review
 
 
 class LoginSerializer(serializers.Serializer):
@@ -63,3 +64,70 @@ class ImpactSummarySerializer(serializers.Serializer):
     next_badge = BadgeSerializer(allow_null=True)
     progress_percent = serializers.IntegerField()
     remaining = serializers.IntegerField()
+
+class ReviewSerializer(serializers.ModelSerializer):
+    item_name = serializers.CharField(
+        source='repair_request.item_name',
+        read_only=True,
+    )
+
+    mitra_id = serializers.IntegerField(
+        source='repair_request.mitra_id',
+        read_only=True,
+    )
+
+    mitra_name = serializers.CharField(
+        source='repair_request.mitra.nama_usaha',
+        read_only=True,
+    )
+
+    rating = serializers.IntegerField(
+        min_value=1,
+        max_value=5,
+    )
+
+    class Meta:
+        model = Review
+        fields = (
+            'id',
+            'repair_request',
+            'item_name',
+            'mitra_id',
+            'mitra_name',
+            'rating',
+            'comment',
+            'created_at',
+            'updated_at',
+        )
+
+        read_only_fields = (
+            'id',
+            'created_at',
+            'updated_at',
+        )
+
+    def validate_repair_request(self, repair):
+        user = self.context['request'].user
+
+        if not isinstance(user, Customer) or repair.customer_id != user.pk:
+            raise serializers.ValidationError(
+                'Kamu hanya bisa mengulas reparasi milikmu sendiri.'
+            )
+
+        if not repair.is_successful:
+            raise serializers.ValidationError(
+                'Review hanya bisa diberikan setelah reparasi selesai.'
+            )
+
+        if self.instance is not None:
+            if repair.pk != self.instance.repair_request_id:
+                raise serializers.ValidationError(
+                    'Permintaan reparasi tidak dapat diubah.'
+                )
+
+        elif Review.objects.filter(repair_request=repair).exists():
+            raise serializers.ValidationError(
+                'Reparasi ini sudah memiliki review.'
+            )
+
+        return repair
