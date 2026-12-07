@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views
+from . import repair_views, views
 
 app_name = 'mobile_api'
 
@@ -10,6 +10,9 @@ urlpatterns = [
     path('auth/me/', views.me, name='me'),
     path('auth/logout/', views.sign_out, name='logout'),
     path('repairs/', views.repair_list, name='repairs'),
+    path('repairs/<int:pk>/', repair_views.repair_detail, name='repair-detail'),
+    path('repairs/<int:pk>/cancel/', repair_views.repair_cancel, name='repair-cancel'),
+    path('repairs/<int:pk>/transition/', repair_views.repair_transition, name='repair-transition'),
     path('mitra/<int:pk>/', views.mitra_detail, name='mitra-detail'),
     path('locations/mitra/', views.mitra_nearby, name='mitra-nearby'),
     path('impact/', views.impact_summary, name='impact'),
