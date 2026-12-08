@@ -1,0 +1,56 @@
+name: Django CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Django checks and repair API tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: benerin_ci
+          POSTGRES_USER: benerin_ci
+          POSTGRES_PASSWORD: ci-test-only
+        ports:
+          - '5432:5432'
+        options: >-
+          --health-cmd "pg_isready -U benerin_ci -d benerin_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      # Select PostgreSQL in the existing Django settings using the CI database.
+      PRODUCTION: 'true'
+      DB_NAME: benerin_ci
+      DB_USER: benerin_ci
+      DB_PASSWORD: ci-test-only
+      DB_HOST: 127.0.0.1
+      DB_PORT: '5432'
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: '3.14'
+          cache: pip
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Check Django configuration
+        run: python manage.py check
+      - name: Run repair tests on SQLite
+        env:
+          PRODUCTION: 'false'
+        run: python manage.py test repair --noinput
+      - name: Run mobile API tests on PostgreSQL
+        run: python manage.py test mobile_api --noinput
