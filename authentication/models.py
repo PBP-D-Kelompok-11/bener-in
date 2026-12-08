@@ -25,6 +25,10 @@ class BaseAccount(AbstractUser):
 
     nama_lengkap = models.CharField(max_length=150)
     no_hp = models.CharField(max_length=20)
+    photo_data = models.BinaryField(blank=True, default=b'')
+    photo_mime = models.CharField(max_length=32, blank=True)
+    registration_terms_version = models.CharField(max_length=32, blank=True)
+    registration_terms_accepted_at = models.DateTimeField(null=True, blank=True)
 
     # Dua model turunan AbstractUser: related_name harus beda supaya tidak bentrok di Group/Permission
     groups = models.ManyToManyField(
