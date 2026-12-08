@@ -25,6 +25,7 @@ from .serializers import (
     ImpactSummarySerializer,
     LoginSerializer,
     MitraSerializer,
+    MitraUpdateSerializer,
     NearbyMitraQuerySerializer,
     RepairSerializer,
     ReviewSerializer,
@@ -94,6 +95,30 @@ def repair_list(request):
     )
 
 
+@api_view(['GET', 'PATCH'])
+def mitra_me(request):
+    if not isinstance(request.user, MitraReparasi):
+        raise PermissionDenied()
+
+    if request.method == 'GET':
+        return Response(
+            MitraSerializer(request.user, context={'request': request}).data,
+            headers={'Cache-Control': 'no-store'},
+        )
+
+    serializer = MitraUpdateSerializer(
+        request.user,
+        data=request.data,
+        partial=True,
+    )
+    serializer.is_valid(raise_exception=True)
+    serializer.save()
+    return Response(
+        MitraSerializer(request.user, context={'request': request}).data,
+        headers={'Cache-Control': 'no-store'},
+    )
+
+
 @api_view(['GET'])
 @permission_classes([AllowAny])
 def mitra_detail(request, pk):
@@ -135,6 +160,7 @@ def impact_summary(request):
         headers={'Cache-Control': 'no-store'},
     )
 
+
 @api_view(['GET', 'POST'])
 def review_list(request):
     if not isinstance(request.user, Customer):
@@ -170,6 +196,7 @@ def review_list(request):
             status=status.HTTP_201_CREATED
         )
 
+
 @api_view(['GET', 'PATCH', 'DELETE'])
 def review_detail(request, pk):
     if not isinstance(request.user, Customer):
@@ -204,6 +231,7 @@ def review_detail(request, pk):
 
         return Response(status=status.HTTP_204_NO_CONTENT)
 
+
 @api_view(['GET'])
 def pending_reviews(request):
     if not isinstance(request.user, Customer):
@@ -218,6 +246,7 @@ def pending_reviews(request):
     serializer = RepairSerializer(repairs, many=True)
 
     return Response({'results': serializer.data})
+
 
 @api_view(['GET'])
 @permission_classes([AllowAny])
