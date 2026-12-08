@@ -6,8 +6,8 @@ from .models import Customer, KategoriBarang, MitraReparasi
 
 
 class RegisterBaseForm(forms.ModelForm):
-    password1 = forms.CharField(label='Password', widget=forms.PasswordInput)
-    password2 = forms.CharField(label='Ulangi password', widget=forms.PasswordInput)
+    password1 = forms.CharField(label='Password', widget=forms.PasswordInput, strip=False)
+    password2 = forms.CharField(label='Ulangi password', widget=forms.PasswordInput, strip=False)
     field_order = ['username', 'password1', 'password2']
 
     def clean_username(self):

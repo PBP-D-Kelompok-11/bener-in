@@ -1,12 +1,26 @@
 from django.urls import path
 
 from . import views
+from . import geocode, profile
+
+from .registration import RegisterView, registration_terms
 
 app_name = 'mobile_api'
 
 urlpatterns = [
+    path('auth/address-search/', geocode.search_address, name='address-search'),
+    path('auth/pin-address/', geocode.pin_address, name='pin-address'),
     path('auth/csrf/', views.csrf_token, name='csrf'),
+    path('auth/terms/', registration_terms, name='registration-terms'),
+    path('auth/register/', RegisterView.as_view(), name='register'),
+    path(
+        'auth/register/validate/',
+        RegisterView.as_view(validate_only=True),
+        name='validate-registration',
+    ),
+    path('mitra/me/', views.mitra_me, name='my-mitra-profile'),
     path('auth/login/', views.LoginView.as_view(), name='login'),
+    path('auth/me/profile/', profile.my_profile, name='my-profile'),
     path('auth/me/', views.me, name='me'),
     path('auth/logout/', views.sign_out, name='logout'),
     path('repairs/', views.repair_list, name='repairs'),
