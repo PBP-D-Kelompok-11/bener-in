@@ -20,6 +20,7 @@ from django.db.models import Avg, Count
 from reviews.models import Review
 
 
+from .repair_views import repair_list as repair_list
 from .serializers import (
     AccountSerializer,
     ImpactSummarySerializer,
@@ -75,24 +76,6 @@ def me(request):
 def sign_out(request):
     logout(request)
     return Response(status=status.HTTP_204_NO_CONTENT)
-
-
-@api_view(['GET'])
-def repair_list(request):
-    user = request.user
-    repairs = RepairRequest.objects.select_related('mitra')
-    if isinstance(user, Customer):
-        repairs = repairs.filter(customer=user)
-    elif isinstance(user, MitraReparasi):
-        repairs = repairs.filter(mitra=user)
-    else:
-        raise PermissionDenied()
-
-    latest = repairs.order_by('-created_at', '-pk')[:50]
-    return Response(
-        {'results': RepairSerializer(latest, many=True).data},
-        headers={'Cache-Control': 'no-store'},
-    )
 
 
 @api_view(['GET', 'PATCH'])
