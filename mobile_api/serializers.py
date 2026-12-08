@@ -44,6 +44,16 @@ class MitraSerializer(serializers.ModelSerializer):
         return mitra.no_hp if self.context['request'].user.is_authenticated else ''
 
 
+class MitraUpdateSerializer(serializers.ModelSerializer):
+    name = serializers.CharField(source='nama_usaha', max_length=150)
+    address = serializers.CharField(source='alamat')
+    phone = serializers.CharField(source='no_hp', max_length=30)
+
+    class Meta:
+        model = MitraReparasi
+        fields = ('name', 'address', 'layanan', 'phone')
+
+
 class NearbyMitraQuerySerializer(serializers.Serializer):
     lat = serializers.FloatField(min_value=-90, max_value=90)
     lng = serializers.FloatField(min_value=-180, max_value=180)
@@ -64,6 +74,7 @@ class ImpactSummarySerializer(serializers.Serializer):
     next_badge = BadgeSerializer(allow_null=True)
     progress_percent = serializers.IntegerField()
     remaining = serializers.IntegerField()
+
 
 class ReviewSerializer(serializers.ModelSerializer):
     item_name = serializers.CharField(
