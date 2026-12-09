@@ -20,7 +20,7 @@ class ImpactSummaryTests(SimpleTestCase):
 
     def test_progress_between_badges(self):
         summary = get_impact_summary(7)
-        self.assertEqual(summary['current_badge']['name'], 'Anti-Buang Club')
+        self.assertEqual(summary['current_badge']['name'], 'Makin Bener')
         self.assertEqual(summary['progress_percent'], 40)
         self.assertEqual(summary['remaining'], 3)
 
