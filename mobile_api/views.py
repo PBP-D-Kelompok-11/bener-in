@@ -152,6 +152,9 @@ def review_list(request):
     if request.method == 'GET':
         reviews = Review.objects.filter(
             repair_request__customer=request.user
+        ).select_related(
+            'repair_request__mitra',
+            'repair_request__customer'
         )
 
         serializer = ReviewSerializer(reviews, many=True)
@@ -242,6 +245,9 @@ def mitra_reviews(request, pk):
 
     reviews = Review.objects.filter(
         repair_request__mitra=mitra
+    ).select_related(
+        'repair_request__mitra',
+        'repair_request__customer'
     )
 
     stats = reviews.aggregate(
