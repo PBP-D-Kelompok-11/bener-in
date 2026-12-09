@@ -4,9 +4,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
-
-<!-- CSS Leaflet OpenStreetMap -->
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 
 <style>
     *, body, html, h1, h2, h3, h4, p, span, div, a, button, label, input, textarea {
@@ -24,7 +22,6 @@
         padding-bottom: 6rem;
     }
 
-    /* Container utama dibuat lebar tanpa card pembungkus agar mirip register */
     .form-clean-container {
         max-width: 520px;
         margin: 0 auto;
@@ -62,7 +59,6 @@
         margin-bottom: 8px;
     }
 
-    /* Input box dengan ukuran proporsional persis halaman register */
     .input-box-custom {
         width: 100%;
         padding: 12px 16px;
@@ -81,7 +77,6 @@
         box-shadow: 0 0 0 2px rgba(27, 67, 50, 0.1);
     }
 
-    /* Checkbox Layanan Grid (Clean Style) */
     .services-grid-clean {
         display: grid;
         grid-template-columns: repeat(2, 1fr);
@@ -109,7 +104,6 @@
         flex-shrink: 0;
     }
 
-    /* Peta Leaflet OpenStreetMap */
     #map {
         height: 260px;
         width: 100%;
@@ -161,143 +155,195 @@
     .btn-cancel-link:hover {
         background-color: #CBD5E1;
     }
+
+    .errorlist {
+        margin: 8px 0 0;
+        padding: 0;
+        list-style: none;
+        color: #B91C1C;
+        font-size: 13px;
+    }
+
+    .form-error-summary {
+        margin-bottom: 22px;
+        padding: 12px 16px;
+        border: 1px solid #FCA5A5;
+        border-radius: 10px;
+        background-color: #FEF2F2;
+        color: #991B1B;
+        font-size: 13px;
+    }
 </style>
 
 <div class="form-outer-wrapper">
     <div class="form-clean-container">
-        <h1 class="form-title-main">{{ title|default:"Edit Profil Mitra" }}</h1>
-        <p class="form-subtitle-main">Lengkapi detail informasi toko milikmu supaya pelanggan dapat menemukanmu.</p>
+        <h1 class="form-title-main">
+            {{ title|default:"Edit Profil Mitra" }}
+        </h1>
+
+        <p class="form-subtitle-main">
+            Lengkapi detail informasi toko milikmu supaya pelanggan dapat menemukanmu.
+        </p>
 
         <form method="POST">
             {% csrf_token %}
 
-            <!-- Nama Toko -->
+            {% if form.errors %}
+                <div class="form-error-summary" role="alert">
+                    Periksa kembali data yang ditandai di bawah.
+                    {{ form.non_field_errors }}
+                </div>
+            {% endif %}
+
+            <!-- Nama toko -->
             <div class="form-group-item">
                 <label class="form-label-custom">Nama Toko / Usaha</label>
-                <input type="text" name="nama_toko" class="input-box-custom" value="{{ form.nama_toko.value|default:'' }}" placeholder="Masukkan nama usaha..." required>
+                <input
+                    type="text"
+                    name="nama_toko"
+                    class="input-box-custom"
+                    value="{{ form.nama_toko.value|default:'' }}"
+                    placeholder="Masukkan nama usaha..."
+                    required
+                >
+                {{ form.nama_toko.errors }}
             </div>
 
-            <!-- Checkbox Layanan -->
+            <!-- Checkbox langsung menggunakan field Django -->
             <div class="form-group-item">
-                <label class="form-label-custom">Layanan yang dikerjakan</label>
-                <input type="hidden" name="layanan" id="id_layanan_hidden" value="{{ form.layanan.value|default:'' }}">
-                
-                <div class="services-grid-clean">
-                    <label class="checkbox-label-clean">
-                        <input type="checkbox" class="srv-chk" value="Gadget (HP, laptop, tablet)"> Gadget (HP, laptop, tablet)
-                    </label>
-                    <label class="checkbox-label-clean">
-                        <input type="checkbox" class="srv-chk" value="Perabot elektronik (TV, kulkas, AC)"> Perabot elektronik (TV, kulkas, AC)
-                    </label>
-                    <label class="checkbox-label-clean">
-                        <input type="checkbox" class="srv-chk" value="Mobil"> Mobil
-                    </label>
-                    <label class="checkbox-label-clean">
-                        <input type="checkbox" class="srv-chk" value="Motor"> Motor
-                    </label>
-                    <label class="checkbox-label-clean">
-                        <input type="checkbox" class="srv-chk" value="Sepeda"> Sepeda
-                    </label>
-                    <label class="checkbox-label-clean">
-                        <input type="checkbox" class="srv-chk" value="Furnitur & perabot kayu"> Furnitur & perabot kayu
-                    </label>
-                    <label class="checkbox-label-clean">
-                        <input type="checkbox" class="srv-chk" value="Sepatu & tas"> Sepatu & tas
-                    </label>
-                    <label class="checkbox-label-clean">
-                        <input type="checkbox" class="srv-chk" value="Pakaian & jahitan"> Pakaian & jahitan
-                    </label>
-                    <label class="checkbox-label-clean">
-                        <input type="checkbox" class="srv-chk" value="Jam tangan & jam dinding"> Jam tangan & jam dinding
-                    </label>
-                    <label class="checkbox-label-clean">
-                        <input type="checkbox" class="srv-chk" value="Perhiasan"> Perhiasan
-                    </label>
+                <label class="form-label-custom">
+                    Layanan yang dikerjakan
+                </label>
+
+                <div
+                    class="services-grid-clean"
+                    role="group"
+                    aria-label="Layanan yang dikerjakan"
+                >
+                    {% for checkbox in form.layanan %}
+                        <label
+                            class="checkbox-label-clean"
+                            for="{{ checkbox.id_for_label }}"
+                        >
+                            {{ checkbox.tag }}
+                            <span>{{ checkbox.choice_label }}</span>
+                        </label>
+                    {% endfor %}
                 </div>
+
+                {{ form.layanan.errors }}
             </div>
 
-            <!-- Alamat & Map OpenStreetMap -->
+            <!-- Alamat dan peta -->
             <div class="form-group-item">
-                <label class="form-label-custom">Alamat Lengkap Usaha</label>
-                <textarea name="alamat" id="id_alamat" class="input-box-custom" rows="3" placeholder="Alamat lengkap toko..." required>{{ form.alamat.value|default:'' }}</textarea>
-                
-                <label class="form-label-custom" style="margin-top: 14px;">Lokasi usaha (Klik peta untuk menandai)</label>
+                <label class="form-label-custom">
+                    Alamat Lengkap Usaha
+                </label>
+
+                <textarea
+                    name="alamat"
+                    id="id_alamat"
+                    class="input-box-custom"
+                    rows="3"
+                    placeholder="Alamat lengkap toko..."
+                    required
+                >{{ form.alamat.value|default:'' }}</textarea>
+
+                {{ form.alamat.errors }}
+
+                <label class="form-label-custom" style="margin-top: 14px;">
+                    Lokasi usaha (Klik peta untuk menandai)
+                </label>
+
                 <div id="map"></div>
             </div>
 
-            <!-- Kontak / WA -->
+            <!-- Kontak -->
             <div class="form-group-item">
-                <label class="form-label-custom">Kontak (HP/WhatsApp)</label>
-                <input type="text" name="kontak" class="input-box-custom" value="{{ form.kontak.value|default:'' }}" placeholder="08xxxxxxxxxx" required>
+                <label class="form-label-custom">
+                    Kontak (HP/WhatsApp)
+                </label>
+
+                <input
+                    type="text"
+                    name="kontak"
+                    class="input-box-custom"
+                    value="{{ form.kontak.value|default:'' }}"
+                    placeholder="08xxxxxxxxxx"
+                    required
+                >
+
+                {{ form.kontak.errors }}
             </div>
 
-            <!-- Buttons -->
             <div class="btn-action-wrapper">
-                <button type="submit" class="btn-submit-dark">Simpan Profil Mitra</button>
-                <a href="{% url 'mitra:mitra_profile' %}" class="btn-cancel-link">Batal</a>
+                <button type="submit" class="btn-submit-dark">
+                    Simpan Profil Mitra
+                </button>
+
+                <a
+                    href="{% url 'mitra:mitra_profile' %}"
+                    class="btn-cancel-link"
+                >
+                    Batal
+                </a>
             </div>
         </form>
     </div>
 </div>
 
-<!-- JS Leaflet OpenStreetMap API -->
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
     document.addEventListener("DOMContentLoaded", function () {
-        // --- 1. SINKRONISASI CHECKBOX LAYANAN ---
-        const hiddenLayananInput = document.getElementById("id_layanan_hidden");
-        const checkboxes = document.querySelectorAll(".srv-chk");
-
-        const existingLayanan = hiddenLayananInput.value.toLowerCase();
-        checkboxes.forEach(chk => {
-            if (existingLayanan.includes(chk.value.toLowerCase().split(' ')[0])) {
-                chk.checked = true;
-            }
-        });
-
-        function updateLayananString() {
-            const selected = [];
-            checkboxes.forEach(chk => {
-                if (chk.checked) selected.push(chk.value);
-            });
-            hiddenLayananInput.value = selected.join(", ");
-        }
-
-        checkboxes.forEach(chk => chk.addEventListener("change", updateLayananString));
-
-        // --- 2. INTEGRASI OPENSTREETMAP API ---
+        // Integrasi OpenStreetMap
         let defaultLat = -6.3658;
         let defaultLng = 106.8312;
 
-        const map = L.map('map').setView([defaultLat, defaultLng], 15);
+        const map = L.map("map").setView(
+            [defaultLat, defaultLng],
+            15
+        );
 
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            attribution: '&copy; OpenStreetMap contributors'
-        }).addTo(map);
+        L.tileLayer(
+            "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+            {
+                attribution: "&copy; OpenStreetMap contributors"
+            }
+        ).addTo(map);
 
-        let marker = L.marker([defaultLat, defaultLng], { draggable: true }).addTo(map);
+        let marker = L.marker(
+            [defaultLat, defaultLng],
+            { draggable: true }
+        ).addTo(map);
 
         function updateAddressFromCoords(lat, lng) {
-            fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`)
-                .then(res => res.json())
+            fetch(
+                `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`
+            )
+                .then(response => response.json())
                 .then(data => {
                     if (data && data.display_name) {
-                        document.getElementById('id_alamat').value = data.display_name;
+                        document.getElementById("id_alamat").value =
+                            data.display_name;
                     }
                 })
-                .catch(err => console.log(err));
+                .catch(error => console.log(error));
         }
 
-        map.on('click', function (e) {
-            const lat = e.latlng.lat;
-            const lng = e.latlng.lng;
+        map.on("click", function (event) {
+            const lat = event.latlng.lat;
+            const lng = event.latlng.lng;
+
             marker.setLatLng([lat, lng]);
             updateAddressFromCoords(lat, lng);
         });
 
-        marker.on('dragend', function (e) {
+        marker.on("dragend", function () {
             const position = marker.getLatLng();
-            updateAddressFromCoords(position.lat, position.lng);
+            updateAddressFromCoords(
+                position.lat,
+                position.lng
+            );
         });
     });
 </script>
