@@ -2,6 +2,7 @@ from uuid import UUID
 
 from django.core.exceptions import ValidationError as ModelValidationError
 from django.db import IntegrityError, transaction
+from django.db.models import Case, Count, Q, Value, When
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.decorators import api_view
@@ -16,10 +17,17 @@ from .repair_serializers import (
     RepairDetailSerializer,
     RepairEditSerializer,
     RepairInputSerializer,
+    RepairListQuerySerializer,
     RepairTransitionSerializer,
     allowed_transitions,
 )
 from .serializers import RepairSerializer
+
+
+REPAIR_PAGE_SIZE = 50
+PENDING = RepairRequest.Status.PENDING
+MITRA_ACTIVE_STATUSES = (RepairRequest.Status.ACCEPTED, RepairRequest.Status.IN_PROGRESS)
+OPEN_STATUSES = (PENDING, *MITRA_ACTIVE_STATUSES)
 
 
 class RepairConflict(APIException):
@@ -101,17 +109,61 @@ def _create_repair(request):
     return _detail_response(request, repair, status_code=status.HTTP_201_CREATED)
 
 
+def _repair_overview(repairs, *, is_mitra):
+    priorities = [When(status__in=OPEN_STATUSES, then=Value(1))]
+    if is_mitra:
+        priorities.insert(0, When(status=PENDING, then=Value(0)))
+    preview = repairs.order_by(Case(*priorities, default=Value(2)), '-created_at', '-pk')[:2]
+    overview = {'preview': RepairSerializer(preview, many=True).data}
+    if is_mitra:
+        overview['counts'] = repairs.aggregate(
+            pending=Count('pk', filter=Q(status=PENDING)),
+            active=Count('pk', filter=Q(status__in=MITRA_ACTIVE_STATUSES)),
+            history=Count('pk', filter=~Q(status__in=OPEN_STATUSES)),
+        )
+    return overview
+
+
 @api_view(['GET', 'POST'])
 def repair_list(request):
     if request.method == 'POST':
         return _create_repair(request)
 
-    repairs = _scoped_repairs(request.user).select_related('mitra')
-    latest = repairs.order_by('-created_at', '-pk')[:50]
-    return Response(
-        {'results': RepairSerializer(latest, many=True).data},
-        headers={'Cache-Control': 'no-store'},
-    )
+    repairs = _scoped_repairs(request.user).select_related('mitra').order_by('-created_at', '-pk')
+    headers = {'Cache-Control': 'no-store'}
+    if not {'scope', 'before'}.intersection(request.query_params):
+        return Response(
+            {'results': RepairSerializer(repairs[:REPAIR_PAGE_SIZE], many=True).data},
+            headers=headers,
+        )
+
+    query = RepairListQuerySerializer(data=request.query_params.dict())
+    query.is_valid(raise_exception=True)
+    scope = query.validated_data['scope']
+    before = query.validated_data.get('before')
+    is_mitra = isinstance(request.user, MitraReparasi)
+    page = repairs
+    if scope == 'pending':
+        page = page.filter(status=PENDING)
+    elif scope == 'active':
+        page = page.filter(status__in=MITRA_ACTIVE_STATUSES if is_mitra else OPEN_STATUSES)
+    elif scope == 'history':
+        page = page.exclude(status__in=OPEN_STATUSES)
+    if before is not None:
+        anchor = repairs.filter(pk=before).values('created_at').first()
+        if anchor is None:
+            raise ValidationError({'before': 'Invalid repair cursor. Reload the list.'})
+        created_at = anchor['created_at']
+        page = page.filter(Q(created_at__lt=created_at) | Q(created_at=created_at, pk__lt=before))
+
+    rows = list(page[:REPAIR_PAGE_SIZE + 1])
+    data = {
+        'results': RepairSerializer(rows[:REPAIR_PAGE_SIZE], many=True).data,
+        'next_before': rows[REPAIR_PAGE_SIZE - 1].pk if len(rows) > REPAIR_PAGE_SIZE else None,
+    }
+    if scope == 'all' and before is None:
+        data.update(_repair_overview(repairs, is_mitra=is_mitra))
+    return Response(data, headers=headers)
 
 
 @api_view(['GET', 'PATCH'])

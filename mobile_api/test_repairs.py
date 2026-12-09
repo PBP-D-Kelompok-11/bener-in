@@ -154,6 +154,75 @@ class RepairAPITests(APITestCase):
             'mitra_id', 'mitra_name', 'created_at', 'updated_at',
         })
 
+    def test_paginated_list_finds_older_active_repairs_and_all_history(self):
+        timestamp = timezone.now()
+        with patch('repair.models.timezone.now', return_value=timestamp):
+            pending = make_repair(self.customer, self.mitra)
+            active = make_repair(self.customer, self.mitra)
+            active.transition_to(RepairRequest.Status.ACCEPTED, self.mitra)
+            completed = RepairRequest.objects.bulk_create([
+                RepairRequest(
+                    customer=self.customer, mitra=self.mitra, category='gadget',
+                    item_name=f'Completed {i}', description='Fixture for pagination.',
+                    status=RepairRequest.Status.COMPLETED,
+                )
+                for i in range(106)
+            ])
+            outsider = make_repair(self.other_customer, self.other_mitra)
+
+        ids = [pending.pk, active.pk, *(row.pk for row in completed)]
+        for account, active_ids, preview in (
+            (self.customer, [active.pk, pending.pk], [active.pk, pending.pk]),
+            (self.mitra, [active.pk], [pending.pk, active.pk]),
+        ):
+            with self.subTest(role=account.role):
+                self.client.force_authenticate(account)
+                overview = self.client.get(repair_url(), {'scope': 'all'}).data
+                self.assertEqual(len(overview['results']), 50)
+                self.assertEqual([row['id'] for row in overview['preview']], preview)
+                if account == self.mitra:
+                    self.assertEqual(overview['counts'], {'pending': 1, 'active': 1, 'history': 106})
+
+                for scope, expected in (
+                    ('all', ids[::-1]), ('history', ids[2:][::-1]),
+                    ('active', active_ids), ('pending', [pending.pk]),
+                ):
+                    before = None
+                    received = []
+                    for _ in range(3):
+                        params = {'scope': scope}
+                        if before is not None:
+                            params['before'] = before
+                        response = self.client.get(repair_url(), params)
+                        self.assertEqual(response.status_code, 200)
+                        rows = response.data['results']
+                        self.assertLessEqual(len(rows), 50)
+                        received.extend(row['id'] for row in rows)
+                        before = response.data['next_before']
+                        if before is None:
+                            break
+                        self.assertEqual(before, rows[-1]['id'])
+                    self.assertIsNone(before)
+                    self.assertEqual(received, expected)
+
+                for params in ({'before': outsider.pk}, {'before': -1}, {'scope': 'missing'}):
+                    self.assertEqual(self.client.get(repair_url(), params).status_code, 400)
+
+    def test_cursor_stays_stable_after_a_new_repair_or_anchor_status_change(self):
+        timestamp = timezone.now()
+        with patch('repair.models.timezone.now', return_value=timestamp):
+            ids = [make_repair(self.customer, self.mitra).pk for _ in range(51)]
+            first = self.client.get(repair_url(), {'scope': 'pending'}).data
+            anchor = RepairRequest.objects.get(pk=first['next_before'])
+            self.assertEqual(anchor.pk, ids[1])
+            anchor.transition_to(RepairRequest.Status.ACCEPTED, self.mitra)
+            make_repair(self.customer, self.mitra)
+
+        second = self.client.get(repair_url(), {'scope': 'pending', 'before': anchor.pk})
+        self.assertEqual(second.status_code, 200)
+        self.assertEqual([row['id'] for row in second.data['results']], [ids[0]])
+        self.assertIsNone(second.data['next_before'])
+
     def test_role_and_object_scope_with_overlapping_ids(self):
         self.assertEqual(self.customer.pk, self.mitra.pk)
         owned = make_repair(self.customer, self.other_mitra)

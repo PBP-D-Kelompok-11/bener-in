@@ -61,6 +61,11 @@ class RepairInputSerializer(serializers.Serializer):
         return attrs
 
 
+class RepairListQuerySerializer(serializers.Serializer):
+    scope = serializers.ChoiceField(choices=('all', 'pending', 'active', 'history'), default='all')
+    before = serializers.IntegerField(required=False, min_value=1, max_value=2**63 - 1)
+
+
 class RepairEditSerializer(RepairInputSerializer):
     item_name = serializers.CharField(
         max_length=RepairRequest._meta.get_field('item_name').max_length,
