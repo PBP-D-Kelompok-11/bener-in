@@ -3,15 +3,21 @@ from django.http import HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
-from authentication.models import Customer
+from authentication.models import Customer, MitraReparasi
 
 from .forms import MitraForm
 from .models import Mitra
 
 
 def get_mitra_list(request):
-    mitra_list = Mitra.objects.all().values('id', 'nama_toko', 'layanan', 'alamat', 'kontak')
-    return JsonResponse(list(mitra_list), safe=False)
+    is_authenticated = request.user.is_authenticated
+    queryset = Mitra.objects.all().values('id', 'nama_toko', 'layanan', 'alamat', 'kontak')
+    mitra_list = []
+    for item in queryset:
+        if not is_authenticated:
+            item['kontak'] = ''
+        mitra_list.append(item)
+    return JsonResponse(mitra_list, safe=False)
 
 
 def mitra_list_view(request):
@@ -27,6 +33,28 @@ def _current_mitra_profile(request):
     if owner is None:
         return None
     return Mitra.objects.filter(user=owner).first()
+
+
+def _sync_mobile_mitra(request, legacy_profile):
+    """Sinkronkan perubahan profil Mitra legacy di website ke MitraReparasi."""
+    mobile_mitra = MitraReparasi.objects.filter(username=request.user.username).first()
+    if mobile_mitra is None:
+        return
+
+    layanan_list = [
+        item.strip().lower()
+        for item in str(legacy_profile.layanan or '').split(',')
+        if item.strip()
+    ]
+
+    mobile_mitra.nama_usaha = legacy_profile.nama_toko
+    mobile_mitra.alamat = legacy_profile.alamat
+    mobile_mitra.no_hp = legacy_profile.kontak
+    if layanan_list:
+        mobile_mitra.layanan = layanan_list
+    mobile_mitra.save(
+        update_fields=['nama_usaha', 'alamat', 'no_hp', 'layanan']
+    )
 
 
 @login_required
@@ -54,6 +82,7 @@ def create_mitra(request):
                     return HttpResponseForbidden('Profil akun Mitra tidak ditemukan.')
                 profile.user = owner
             profile.save()
+            _sync_mobile_mitra(request, profile)
             return redirect('mitra:mitra_profile')
     else:
         form = MitraForm(instance=existing_mitra)

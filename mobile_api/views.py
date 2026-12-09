@@ -1,4 +1,6 @@
 from django.contrib.auth import authenticate, login, logout
+from django.db import IntegrityError, transaction
+from django.db.models import Avg, Count
 from django.middleware.csrf import get_token
 from django.shortcuts import get_object_or_404
 from django.utils.decorators import method_decorator
@@ -12,13 +14,10 @@ from rest_framework.views import APIView
 
 from authentication.models import Customer, MitraReparasi
 from locations.services import nearby_mitra
+from mitra.models import Mitra
 from repair.models import RepairRequest
 from reviews.impact import get_impact_summary
-
-from django.db import IntegrityError, transaction
-from django.db.models import Avg, Count
 from reviews.models import Review
-
 
 from .repair_views import repair_list as repair_list
 from .serializers import (
@@ -31,6 +30,29 @@ from .serializers import (
     RepairSerializer,
     ReviewSerializer,
 )
+
+
+def _sync_legacy_mitra(mitra_user):
+    """Sinkronkan perubahan profil MitraReparasi ke model Mitra legacy di website."""
+    owner = Customer.objects.filter(username=mitra_user.username).first()
+    if owner is None:
+        return
+
+    layanan_str = (
+        ', '.join(mitra_user.layanan)
+        if isinstance(mitra_user.layanan, list)
+        else str(mitra_user.layanan or '')
+    )
+
+    Mitra.objects.update_or_create(
+        user=owner,
+        defaults={
+            'nama_toko': mitra_user.nama_usaha,
+            'layanan': layanan_str,
+            'alamat': mitra_user.alamat,
+            'kontak': mitra_user.no_hp,
+        },
+    )
 
 
 @api_view(['GET'])
@@ -95,7 +117,10 @@ def mitra_me(request):
         partial=True,
     )
     serializer.is_valid(raise_exception=True)
-    serializer.save()
+    with transaction.atomic():
+        serializer.save()
+        _sync_legacy_mitra(request.user)
+
     return Response(
         MitraSerializer(request.user, context={'request': request}).data,
         headers={'Cache-Control': 'no-store'},
