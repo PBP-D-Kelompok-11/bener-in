@@ -19,7 +19,9 @@ All paths below are under `/api/v1/` and end with a slash.
 | `POST /repairs/{id}/cancel/` | Owner | Empty body or `{}` | `200` with the cancelled detail object |
 | `POST /repairs/{id}/transition/` | Assigned Mitra | `expected_status`, `target_status` and optional `reason` | `200` with the updated detail object |
 
-The list keeps the original limit of 50, ordered by `created_at` descending and then `id` descending. It has no pagination or filters. The result count measures returned rows. A direct authorized detail read can retrieve a record outside the 50 most recent.
+The legacy request without paging parameters keeps its original `{"results": [...]}` response of up to 50 recent rows. New clients use `GET /repairs/?scope=all` for a first page with `results` and `next_before`. To continue, send the same scope and `before=<next_before>`. A null cursor marks the end. Pages contain at most 50 rows ordered by `created_at` descending and then `id` descending. An invalid or out-of-scope cursor returns `400`.
+
+The server applies ownership and the scope before paging. `pending` selects waiting records. `active` includes waiting, accepted and in-progress records for Customers and accepted and in-progress records for Mitra. `history` covers the remaining statuses. `scope=all` on the first page also returns `preview`, with up to two rows prioritizing open work (waiting first for Mitra), and `counts` for Mitra with exact `pending`, `active` and `history` totals for their assigned records. A direct authorized detail read can retrieve any repair in the caller's scope.
 
 ## Create and edit
 
