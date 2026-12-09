@@ -49,11 +49,11 @@ def _sync_mobile_mitra(request, legacy_profile):
 
     mobile_mitra.nama_usaha = legacy_profile.nama_toko
     mobile_mitra.alamat = legacy_profile.alamat
-    mobile_mitra.nomor_telepon = legacy_profile.kontak
+    mobile_mitra.no_hp = legacy_profile.kontak
     if layanan_list:
         mobile_mitra.layanan = layanan_list
     mobile_mitra.save(
-        update_fields=['nama_usaha', 'alamat', 'nomor_telepon', 'layanan']
+        update_fields=['nama_usaha', 'alamat', 'no_hp', 'layanan']
     )
 
 

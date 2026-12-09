@@ -50,7 +50,7 @@ def _sync_legacy_mitra(mitra_user):
             'nama_toko': mitra_user.nama_usaha,
             'layanan': layanan_str,
             'alamat': mitra_user.alamat,
-            'kontak': mitra_user.nomor_telepon,
+            'kontak': mitra_user.no_hp,
         },
     )
 
