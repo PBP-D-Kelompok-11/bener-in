@@ -64,6 +64,16 @@ class SavedPlaceCreateTests(APITestCase):
         self.assertEqual(response.status_code, 201)
         self.assertEqual(SavedPlace.objects.filter(customer=self.customer).count(), 1)
 
+    def test_saving_same_mitra_twice_does_not_crash(self):
+        self.client.force_authenticate(user=self.customer)
+        payload = {'mitra_id': self.mitra.pk}
+        first = self.client.post(self.url, payload, format='json')
+        second = self.client.post(self.url, payload, format='json')
+        self.assertEqual(first.status_code, 201)
+        self.assertEqual(second.status_code, 200)
+        self.assertEqual(SavedPlace.objects.filter(customer=self.customer).count(), 1)
+        self.assertEqual(second.data['id'], first.data['id'])
+
     def test_mitra_cannot_save(self):
         self.client.force_authenticate(user=self.mitra)
         response = self.client.post(

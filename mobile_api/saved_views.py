@@ -31,6 +31,18 @@ def saved_list(request):
         mitra = get_object_or_404(MitraReparasi, pk=mitra_id, is_active=True)
         place = place_for_mitra(mitra)
 
+        existing = SavedPlace.all_objects.filter(
+            customer=request.user, place=place,
+        ).first()
+        if existing and not existing.is_deleted:
+            return Response(SavedPlaceSerializer(existing).data)
+        if existing:
+            existing.note = serializer.validated_data.get('note', '')
+            existing.status = serializer.validated_data.get('status', SavedPlace.Status.WANT)
+            existing.deleted_at = None
+            existing.save()
+            return Response(SavedPlaceSerializer(existing).data, status=status.HTTP_201_CREATED)
+
         saved = serializer.save(customer=request.user, place=place)
         return Response(
             SavedPlaceSerializer(saved).data,
