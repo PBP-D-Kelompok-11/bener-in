@@ -48,10 +48,29 @@ class MitraUpdateSerializer(serializers.ModelSerializer):
     name = serializers.CharField(source='nama_usaha', max_length=150)
     address = serializers.CharField(source='alamat')
     phone = serializers.CharField(source='no_hp', max_length=30)
+    layanan = serializers.JSONField()
 
     class Meta:
         model = MitraReparasi
         fields = ('name', 'address', 'layanan', 'phone')
+
+    def validate_layanan(self, value):
+        if not isinstance(value, list) or not value:
+            raise serializers.ValidationError(
+                'Layanan harus berupa daftar kategori yang tidak kosong.'
+            )
+
+        valid_choices = set(KategoriBarang.values)
+        cleaned = []
+        for item in value:
+            if not isinstance(item, str) or item not in valid_choices:
+                raise serializers.ValidationError(
+                    f'Kategori layanan tidak valid: {item}'
+                )
+            if item not in cleaned:
+                cleaned.append(item)
+
+        return cleaned
 
 
 class NearbyMitraQuerySerializer(serializers.Serializer):
