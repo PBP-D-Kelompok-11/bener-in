@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import repair_views, views
+from . import repair_views, views, saved_views
 from . import geocode, profile
 
 from .registration import RegisterView, registration_terms
@@ -36,5 +36,7 @@ urlpatterns = [
     path('reviews/pending/', views.pending_reviews, name='pending-reviews'),
     path('reviews/<int:pk>/', views.review_detail, name='review-detail'),
     path('mitra/<int:pk>/reviews/', views.mitra_reviews, name='mitra-reviews'),
-    
+
+    path('saved-places/', saved_views.saved_list, name='saved-places'),
+    path('saved-places/<int:pk>/', saved_views.saved_detail, name='saved-place-detail'),
 ]
