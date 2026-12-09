@@ -38,4 +38,5 @@ urlpatterns = [
     path('mitra/<int:pk>/reviews/', views.mitra_reviews, name='mitra-reviews'),
 
     path('saved-places/', saved_views.saved_list, name='saved-places'),
+    path('saved-places/<int:pk>/', saved_views.saved_detail, name='saved-place-detail'),
 ]

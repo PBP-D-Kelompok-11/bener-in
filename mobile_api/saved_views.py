@@ -48,3 +48,19 @@ def saved_list(request):
             SavedPlaceSerializer(saved).data,
             status=status.HTTP_201_CREATED,
         )
+
+@api_view(['PATCH', 'DELETE'])
+def saved_detail(request, pk):
+    if not isinstance(request.user, Customer):
+        raise PermissionDenied()
+
+    saved = get_object_or_404(SavedPlace.objects, pk=pk, customer=request.user)
+
+    if request.method == 'DELETE':
+        saved.soft_delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    serializer = SavedPlaceSerializer(saved, data=request.data, partial=True)
+    serializer.is_valid(raise_exception=True)
+    serializer.save()
+    return Response(serializer.data)

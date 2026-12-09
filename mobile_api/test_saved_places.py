@@ -92,3 +92,68 @@ class SavedPlaceCreateTests(APITestCase):
             self.url, {'mitra_id': 999999}, format='json',
         )
         self.assertEqual(response.status_code, 404)
+
+class SavedPlaceDetailTests(APITestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.customer = Customer.objects.create(username='customer')
+        cls.other = Customer.objects.create(username='customer-lain')
+        cls.mitra = MitraReparasi.objects.create(
+            username='mitra',
+            nama_usaha='Bengkel Gadget',
+            no_hp='08000000001',
+            alamat='Depok',
+            latitude='-6.36',
+            longitude='106.83',
+            layanan=[KategoriBarang.GADGET],
+        )
+        cls.saved = SavedPlace.objects.create(
+            customer=cls.customer, place=place_for_mitra(cls.mitra), note='lama',
+        )
+        cls.list_url = reverse('mobile_api:saved-places')
+        cls.url = reverse('mobile_api:saved-place-detail', args=[cls.saved.pk])
+
+    def test_customer_can_update_note_and_status(self):
+        self.client.force_authenticate(user=self.customer)
+        response = self.client.patch(
+            self.url, {'note': 'baru', 'status': 'visited'}, format='json',
+        )
+        self.assertEqual(response.status_code, 200)
+        self.saved.refresh_from_db()
+        self.assertEqual(self.saved.note, 'baru')
+        self.assertEqual(self.saved.status, 'visited')
+
+    def test_invalid_status_is_bad_request(self):
+        self.client.force_authenticate(user=self.customer)
+        response = self.client.patch(self.url, {'status': 'ngawur'}, format='json')
+        self.assertEqual(response.status_code, 400)
+
+    def test_other_customer_gets_not_found(self):
+        self.client.force_authenticate(user=self.other)
+        response = self.client.patch(self.url, {'note': 'curang'}, format='json')
+        self.assertEqual(response.status_code, 404)
+        self.saved.refresh_from_db()
+        self.assertEqual(self.saved.note, 'lama')
+
+    def test_mitra_is_rejected(self):
+        self.client.force_authenticate(user=self.mitra)
+        response = self.client.patch(self.url, {'note': 'x'}, format='json')
+        self.assertEqual(response.status_code, 403)
+
+    def test_delete_removes_from_list(self):
+        self.client.force_authenticate(user=self.customer)
+        response = self.client.delete(self.url)
+        self.assertEqual(response.status_code, 204)
+        listing = self.client.get(self.list_url)
+        self.assertEqual(listing.data['results'], [])
+
+    def test_can_save_again_after_delete(self):
+        self.client.force_authenticate(user=self.customer)
+        self.client.delete(self.url)
+        response = self.client.post(
+            self.list_url, {'mitra_id': self.mitra.pk}, format='json',
+        )
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.data['id'], self.saved.pk)
+        listing = self.client.get(self.list_url)
+        self.assertEqual(len(listing.data['results']), 1)
