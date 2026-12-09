@@ -1,14 +1,15 @@
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST, require_http_methods
 
-from authentication.models import Customer, MitraReparasi
+from authentication.models import Customer, KategoriBarang, MitraReparasi
 
 from .forms import MitraForm
 from .models import Mitra
 
 
+@require_GET
 def get_mitra_list(request):
     is_authenticated = request.user.is_authenticated
     queryset = Mitra.objects.all().values('id', 'nama_toko', 'layanan', 'alamat', 'kontak')
@@ -20,6 +21,7 @@ def get_mitra_list(request):
     return JsonResponse(mitra_list, safe=False)
 
 
+@require_GET
 def mitra_list_view(request):
     mitra_list = Mitra.objects.all()
     return render(request, 'mitra/mitra_list.html', {'mitra_list': mitra_list})
@@ -41,11 +43,12 @@ def _sync_mobile_mitra(request, legacy_profile):
     if mobile_mitra is None:
         return
 
-    layanan_list = [
-        item.strip().lower()
-        for item in str(legacy_profile.layanan or '').split(',')
-        if item.strip()
-    ]
+    valid_keys = set(KategoriBarang.values)
+    layanan_list = []
+    for item in str(legacy_profile.layanan or '').split(','):
+        token = item.strip().lower()
+        if token in valid_keys and token not in layanan_list:
+            layanan_list.append(token)
 
     mobile_mitra.nama_usaha = legacy_profile.nama_toko
     mobile_mitra.alamat = legacy_profile.alamat
@@ -58,6 +61,7 @@ def _sync_mobile_mitra(request, legacy_profile):
 
 
 @login_required
+@require_GET
 def mitra_profile(request):
     if getattr(request.user, 'role', None) != 'mitra':
         return HttpResponseForbidden('Hanya akun Mitra yang dapat melihat profil ini.')
@@ -68,6 +72,7 @@ def mitra_profile(request):
 
 
 @login_required
+@require_http_methods(['GET', 'POST'])
 def create_mitra(request):
     if getattr(request.user, 'role', None) != 'mitra':
         return HttpResponseForbidden('Hanya akun Mitra yang dapat mengelola profil ini.')
@@ -92,6 +97,7 @@ def create_mitra(request):
 
 
 @login_required
+@require_http_methods(['GET', 'POST'])
 def update_mitra(request, id):
     if getattr(request.user, 'role', None) != 'mitra':
         return HttpResponseForbidden('Hanya akun Mitra yang dapat mengelola profil ini.')
