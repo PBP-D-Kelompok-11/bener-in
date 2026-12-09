@@ -15,7 +15,11 @@
                         <h5 class="card-title fw-bold">{{ mitra.nama_toko }}</h5>
                         <p class="card-text"><strong>Layanan:</strong> {{ mitra.layanan }}</p>
                         <p class="card-text"><strong>Alamat:</strong> {{ mitra.alamat }}</p>
-                        <p class="card-text"><strong>Kontak:</strong> {{ mitra.kontak }}</p>
+                        {% if user.is_authenticated %}
+                            <p class="card-text"><strong>Kontak:</strong> {{ mitra.kontak }}</p>
+                        {% else %}
+                            <p class="card-text text-muted"><strong>Kontak:</strong> <em>Login untuk melihat kontak</em></p>
+                        {% endif %}
                     </div>
                     {% if user.is_authenticated and user.role == 'mitra' and user.username == mitra.user.username %}
                         <div class="card-footer bg-transparent border-top-0 d-flex gap-2">
